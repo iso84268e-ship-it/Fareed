@@ -17,8 +17,7 @@ jobs:
         with:
           node-version: '24'
       - name: Install dependencies
-        run: |
-          if [ -f package-lock.json ]; then npm ci --legacy-peer-deps; else npm install --legacy-peer-deps; fi
+        run: npm install --legacy-peer-deps
       - run: npm run verify:quran
       - run: npm run lint
       - run: npm test

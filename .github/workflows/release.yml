@@ -22,7 +22,7 @@ jobs:
         with:
           node-version: '24'
       - run: |
-          if [ -f package-lock.json ]; then npm ci --legacy-peer-deps; else npm install --legacy-peer-deps; fi
+          npm install --legacy-peer-deps
           npm run verify:quran && npm test && npm run build
           mkdir -p release-files
           (cd dist && zip -r ../release-files/FareedHusseinQuran-web.zip .)
@@ -42,8 +42,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - run: |
-          if [ -f package-lock.json ]; then npm ci --legacy-peer-deps; else npm install --legacy-peer-deps; fi
+      - env:
+          CI: 'true'
+        run: |
+          npm install --legacy-peer-deps
           npm run build
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
@@ -110,7 +112,7 @@ jobs:
           APPIMAGE_EXTRACT_AND_RUN: '1'
           NO_STRIP: 'true'
         run: |
-          if [ -f package-lock.json ]; then npm ci --legacy-peer-deps; else npm install --legacy-peer-deps; fi
+          npm install --legacy-peer-deps
           npm install --no-save --legacy-peer-deps @tauri-apps/cli@^2
           npx tauri build --ci --target ${{ matrix.tauri_target }} --bundles ${{ matrix.bundles }}
           mkdir -p release-files

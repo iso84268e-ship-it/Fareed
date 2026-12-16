@@ -15,11 +15,12 @@ jobs:
         with:
           node-version: '24'
       - name: Install dependencies
-        run: |
-          if [ -f package-lock.json ]; then npm ci --legacy-peer-deps; else npm install --legacy-peer-deps; fi
+        run: npm install --legacy-peer-deps
       - name: Build web assets
         run: npm run build
       - name: Prepare Capacitor iOS project (Swift Package Manager)
+        env:
+          CI: 'true'
         run: |
           npm install --no-save --legacy-peer-deps @capacitor/cli@^9.2.0 @capacitor/ios@^9.2.0
           rm -rf ios

@@ -19,8 +19,7 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Install dependencies
-        run: |
-          if [ -f package-lock.json ]; then npm ci --legacy-peer-deps; else npm install --legacy-peer-deps; fi
+        run: npm install --legacy-peer-deps
       - name: Build web assets
         run: npm run build
       - name: Accept Android SDK licenses & install SDK 37
@@ -33,6 +32,8 @@ jobs:
             "$SDKMANAGER" "platforms;android-37" "build-tools;37.0.0" || true
           fi
       - name: Prepare Capacitor Android project
+        env:
+          CI: 'true'
         run: |
           npm install --no-save --legacy-peer-deps @capacitor/cli@^9.2.0 @capacitor/android@^9.2.0
           rm -rf android

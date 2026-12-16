@@ -36,10 +36,10 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
     );
 
     const autoEnterDelay = prefersReduced
-      ? 900
+      ? 2200
       : isRepeatVisit
-        ? 1600
-        : 2800;
+        ? 3800
+        : 5500;
 
     const enterTimer = window.setTimeout(() => {
       handleExit();
@@ -140,9 +140,9 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
 
       {/* Bottom Maker Seal — «صَنْعَةُ إسلام رمضان» */}
       <footer className="relative z-10 flex flex-col items-center gap-1.5 text-center">
-        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] shadow-xs">
-          <IslamicStarEmblem className="w-4 h-4 text-[var(--accent-gold)]" />
-          <span className="font-kufi text-sm font-bold text-[var(--accent-primary)] tracking-wide">
+        <div className="inline-flex items-center gap-2.5 px-5 py-2 rounded-2xl bg-[var(--bg-surface)]/95 border border-[var(--accent-gold)]/35 shadow-[0_8px_24px_-6px_rgba(198,154,50,0.22)] animate-maker-seal">
+          <IslamicStarEmblem className="w-4 h-4 text-[var(--accent-gold)] shrink-0" />
+          <span className="font-kufi text-[15px] sm:text-base font-bold tracking-normal leading-relaxed animate-maker-text">
             {makerConfig.makerTitle}
           </span>
         </div>
