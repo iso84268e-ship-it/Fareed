@@ -1,9 +1,7 @@
 import React from 'react';
 import type { ReciterProfile, UserProfile } from '../types';
-import { PWAInstallButton } from './PWAInstallButton';
 import { ReciterPortrait } from './ReciterPortrait';
 import { DiwanCrownIcon, MihrabArchIcon } from './IslamicIcons';
-import { isNativePlatform } from '../platform';
 
 interface HeaderProps {
   reciterProfile: ReciterProfile;
@@ -30,7 +28,6 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const isOwner = user?.role === 'owner';
   const isReader = user?.role === 'reader';
-  const showInstall = !isNativePlatform();
 
   return (
     <header className="sticky top-0 z-40 bg-[var(--bg-glass)] backdrop-blur-md border-b border-[var(--border-hairline)] pt-safe">
@@ -77,7 +74,6 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Left Actions */}
         <div className="flex items-center gap-1.5 shrink-0">
-          {showInstall && <PWAInstallButton variant="badge" />}
 
           {(isOwner || isReader) && (
             <button

@@ -22,10 +22,10 @@ jobs:
         with:
           node-version: '24'
       - run: |
-          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          if [ -f package-lock.json ]; then npm ci --legacy-peer-deps; else npm install --legacy-peer-deps; fi
           npm run verify:quran && npm test && npm run build
           mkdir -p release-files
-          (cd dist && zip -r ../release-files/FareedHusseinQuran-web-pwa.zip .)
+          (cd dist && zip -r ../release-files/FareedHusseinQuran-web.zip .)
       - uses: actions/upload-artifact@v4
         with:
           name: release-web
@@ -43,19 +43,24 @@ jobs:
           distribution: temurin
           java-version: '21'
       - run: |
-          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          if [ -f package-lock.json ]; then npm ci --legacy-peer-deps; else npm install --legacy-peer-deps; fi
           npm run build
-          npm install --no-save @capacitor/cli@^9.2.0 @capacitor/android@^9.2.0
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKMANAGER" ]; then
+            set +o pipefail
+            yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+            "$SDKMANAGER" "platforms;android-37" "build-tools;37.0.0" || true
+          fi
+          npm install --no-save --legacy-peer-deps @capacitor/cli@^9.2.0 @capacitor/android@^9.2.0
           rm -rf android
           npx cap add android
           npx cap sync android
           chmod +x android/gradlew
-          if [ -n "${ANDROID_HOME:-}" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
-            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
-          fi
-          (cd android && ./gradlew assembleDebug --no-daemon)
+          (cd android && GRADLE_OPTS="-Dorg.gradle.jvmargs=-Xmx3072m" ./gradlew assembleDebug --no-daemon)
           mkdir -p release-files
-          cp android/app/build/outputs/apk/debug/*.apk release-files/FareedHusseinQuran-android.apk
+          APK_FILE="$(ls android/app/build/outputs/apk/debug/*.apk | head -n 1)"
+          cp "$APK_FILE" release-files/FareedHusseinQuran-android.apk
       - uses: actions/upload-artifact@v4
         with:
           name: release-android
@@ -88,38 +93,34 @@ jobs:
         shell: pwsh
         run: git config --system core.longpaths true
       - uses: actions/checkout@v4
-      - name: Resolve short working directory for Windows MAX_PATH safety
-        id: workdir
-        shell: pwsh
-        run: |
-          if ($IsWindows) {
-            if (Test-Path "C:\b") { cmd /c rmdir "C:\b" }
-            cmd /c mklink /J "C:\b" "$env:GITHUB_WORKSPACE"
-            "path=C:/b" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          } else {
-            "path=$env:GITHUB_WORKSPACE" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          }
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
       - if: matrix.platform == 'ubuntu-latest'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libgtk-3-dev libssl-dev libxdo-dev curl wget file libfuse2
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libgtk-3-dev libssl-dev libxdo-dev curl wget file
+          sudo apt-get install -y libfuse2t64 || sudo apt-get install -y libfuse2
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.rust_targets }}
-      - working-directory: ${{ steps.workdir.outputs.path }}
-        shell: bash
+      - shell: bash
         env:
+          CI: 'true'
           APPIMAGE_EXTRACT_AND_RUN: '1'
           NO_STRIP: 'true'
         run: |
-          if [ -f package-lock.json ]; then npm ci; else npm install; fi
-          npm install --no-save @tauri-apps/cli@^2
-          npx tauri build --target ${{ matrix.tauri_target }} --bundles ${{ matrix.bundles }}
+          if [ -f package-lock.json ]; then npm ci --legacy-peer-deps; else npm install --legacy-peer-deps; fi
+          npm install --no-save --legacy-peer-deps @tauri-apps/cli@^2
+          npx tauri build --ci --target ${{ matrix.tauri_target }} --bundles ${{ matrix.bundles }}
           mkdir -p release-files
-          find "src-tauri/target/${{ matrix.tauri_target }}/release/bundle" -maxdepth 3 -type f \( -name "*.exe" -o -name "*.msi" -o -name "*.dmg" -o -name "*.deb" -o -name "*.AppImage" \) -exec cp {} release-files/ \;
+          BUNDLE_DIR="src-tauri/target/${{ matrix.tauri_target }}/release/bundle"
+          find "$BUNDLE_DIR" -maxdepth 3 -type f \( -name "*.exe" -o -name "*.msi" -o -name "*.dmg" -o -name "*.deb" -o -name "*.AppImage" \) -exec cp {} release-files/ \;
+          if [ "${{ matrix.platform }}" = "macos-latest" ] && [ -d "$BUNDLE_DIR/macos" ]; then
+            for app in "$BUNDLE_DIR/macos"/*.app; do
+              [ -d "$app" ] && (cd "$BUNDLE_DIR/macos" && zip -r "$GITHUB_WORKSPACE/release-files/$(basename "$app" .app)-macos.zip" "$(basename "$app")")
+            done
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: release-${{ matrix.label }}

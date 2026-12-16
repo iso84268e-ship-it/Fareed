@@ -29,7 +29,6 @@ const config: CapacitorAppConfig = {
       backgroundColor: '#8D3C23',
     },
     LocalNotifications: {
-      smallIcon: 'ic_stat_icon_config_sample',
       iconColor: '#8D3C23',
     },
   },

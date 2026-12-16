@@ -22,8 +22,7 @@ import { BASMALAH_TEXT } from '../data/quranData';
 import { toArabicDigits } from '../utils/arabicNumbers';
 import { clearAllCachedAudio, getCachedStorageBytes } from '../services/audioCache';
 import { ARAB_CITIES, getPrayerTimes } from '../services/prayerTimes';
-import { isNativePlatform, requestAndSchedulePrayerNotifications } from '../platform';
-import { PWAInstallButton } from './PWAInstallButton';
+import { requestAndSchedulePrayerNotifications } from '../platform';
 import {
   AstrolabeSettingsIcon,
   IslamicStarEmblem,
@@ -442,12 +441,12 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         )}
       </section>
 
-      {/* 5. Offline Storage & App Installation */}
+      {/* 5. Offline Storage */}
       <section className="p-4 sm:p-5 rounded-[28px] bg-[var(--bg-surface)] border border-[var(--border-hairline)] space-y-3 shadow-xs">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm font-extrabold font-naskh text-[var(--accent-primary)]">
             <HardDrive className="w-4.5 h-4.5 text-[var(--accent-gold)]" />
-            <h3>التخزين المحلي والتثبيت</h3>
+            <h3>التخزين المحلي</h3>
           </div>
           <span className="text-xs font-bold text-[var(--ink-muted)]">
             {formatStorageLabel(cachedBytes)}
@@ -470,8 +469,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             <Trash2 className="w-4 h-4" />
             <span>تفريغ السور المحفوظة</span>
           </button>
-
-          {!isNativePlatform() && <PWAInstallButton variant="full" />}
         </div>
       </section>
 

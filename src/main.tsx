@@ -11,21 +11,17 @@ import '@fontsource/reem-kufi/600.css';
 import '@fontsource/reem-kufi/700.css';
 import App from './App.tsx';
 import './index.css';
-import { registerSW } from 'virtual:pwa-register';
-import { isNativePlatform } from './platform';
 
-// Register PWA Service Worker ONLY in standard web browsers (never inside Capacitor / Tauri native shells)
-if (!isNativePlatform() && 'serviceWorker' in navigator) {
-  registerSW({
-    immediate: true,
-    onRegistered(r) {
-      if (r) {
-        setInterval(() => {
-          r.update().catch(() => {});
-        }, 60 * 60 * 1000);
-      }
-    },
-  });
+// Unregister any leftover service workers so the app never runs as a PWA
+if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+  navigator.serviceWorker
+    .getRegistrations()
+    .then((registrations) => {
+      registrations.forEach((registration) => {
+        registration.unregister().catch(() => {});
+      });
+    })
+    .catch(() => {});
 }
 
 createRoot(document.getElementById('root')!).render(

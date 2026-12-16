@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { LogOut, Trash2, AlertTriangle, Loader2 } from 'lucide-react';
 import { LuxuryModal } from './LuxuryModal';
 import { NobleSealIcon } from './IslamicIcons';
-import { deleteCurrentUserAccount } from '../services/firebase';
+import { deleteCurrentUserAccount, logoutUser } from '../services/firebase';
 
 interface LogoutFlowModalProps {
   isOpen: boolean;
@@ -31,6 +31,7 @@ export const LogoutFlowModal: React.FC<LogoutFlowModalProps> = ({
     setBusy(true);
     setErrorMsg('');
     try {
+      await logoutUser();
       await onCompleteLogout();
       onCancel();
     } catch {

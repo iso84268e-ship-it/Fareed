@@ -1,4 +1,4 @@
-name: Deploy Web PWA to GitHub Pages
+name: Deploy Web App to GitHub Pages
 
 on:
   workflow_dispatch:
@@ -22,8 +22,8 @@ jobs:
           node-version: '24'
       - name: Install dependencies
         run: |
-          if [ -f package-lock.json ]; then npm ci; else npm install; fi
-      - name: Build Web PWA for GitHub Pages
+          if [ -f package-lock.json ]; then npm ci --legacy-peer-deps; else npm install --legacy-peer-deps; fi
+      - name: Build Web App for GitHub Pages
         env:
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
         run: npm run build
@@ -32,10 +32,10 @@ jobs:
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./dist
-      - name: Build portable Web PWA archive
+      - name: Build portable Web archive
         run: npm run build
       - uses: actions/upload-artifact@v4
         with:
-          name: web-pwa-dist
+          name: web-dist
           path: dist
           if-no-files-found: error

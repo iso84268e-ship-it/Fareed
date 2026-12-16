@@ -18,10 +18,8 @@ if (!fs.existsSync(masterIconPath)) {
   throw new Error('resources/icon-master.png not found. Render public/icon.svg to resources/icon-master.png first.');
 }
 
-// 1. Derive all exact-dimension PNG / ICO icons from 1024x1024 master PNG
-run('convert', [masterIconPath, '-strip', '-resize', '512x512', path.join(root, 'public/pwa-512x512.png')]);
-run('convert', [masterIconPath, '-strip', '-resize', '192x192', path.join(root, 'public/pwa-192x192.png')]);
-run('convert', [masterIconPath, '-strip', '-resize', '410x410', '-background', '#8D3C23', '-gravity', 'center', '-extent', '512x512', path.join(root, 'public/pwa-maskable-512x512.png')]);
+// 1. Derive exact-dimension PNG / ICO icons from 1024x1024 master PNG
+run('convert', [masterIconPath, '-strip', '-resize', '512x512', path.join(root, 'public/app-icon-512.png')]);
 run('convert', [masterIconPath, '-strip', '-resize', '180x180', '-background', '#8D3C23', '-alpha', 'remove', path.join(root, 'public/apple-touch-icon.png')]);
 run('convert', [masterIconPath, '-strip', '-resize', '1024x1024', path.join(resourcesDir, 'icon.png')]);
 run('convert', [masterIconPath, '-strip', '-define', 'icon:auto-resize=48,32,16', path.join(root, 'public/favicon.ico')]);

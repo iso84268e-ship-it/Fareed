@@ -34,17 +34,6 @@ jobs:
         shell: pwsh
         run: git config --system core.longpaths true
       - uses: actions/checkout@v4
-      - name: Resolve short working directory for Windows MAX_PATH safety
-        id: workdir
-        shell: pwsh
-        run: |
-          if ($IsWindows) {
-            if (Test-Path "C:\b") { cmd /c rmdir "C:\b" }
-            cmd /c mklink /J "C:\b" "$env:GITHUB_WORKSPACE"
-            "path=C:/b" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          } else {
-            "path=$env:GITHUB_WORKSPACE" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          }
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -52,29 +41,34 @@ jobs:
         if: matrix.platform == 'ubuntu-latest'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libgtk-3-dev libssl-dev libxdo-dev curl wget file libfuse2
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libgtk-3-dev libssl-dev libxdo-dev curl wget file
+          sudo apt-get install -y libfuse2t64 || sudo apt-get install -y libfuse2
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.rust_targets }}
       - name: Install npm dependencies
-        working-directory: ${{ steps.workdir.outputs.path }}
         shell: bash
         run: |
-          if [ -f package-lock.json ]; then npm ci; else npm install; fi
-          npm install --no-save @tauri-apps/cli@^2
+          if [ -f package-lock.json ]; then npm ci --legacy-peer-deps; else npm install --legacy-peer-deps; fi
+          npm install --no-save --legacy-peer-deps @tauri-apps/cli@^2
       - name: Build Tauri bundle
-        working-directory: ${{ steps.workdir.outputs.path }}
         shell: bash
         env:
+          CI: 'true'
           APPIMAGE_EXTRACT_AND_RUN: '1'
           NO_STRIP: 'true'
-        run: npx tauri build --target ${{ matrix.tauri_target }} --bundles ${{ matrix.bundles }}
+        run: npx tauri build --ci --target ${{ matrix.tauri_target }} --bundles ${{ matrix.bundles }}
       - name: Collect bundle artifacts
-        working-directory: ${{ steps.workdir.outputs.path }}
         shell: bash
         run: |
           mkdir -p bundle-out
-          find "src-tauri/target/${{ matrix.tauri_target }}/release/bundle" -maxdepth 3 -type f \( -name "*.exe" -o -name "*.msi" -o -name "*.dmg" -o -name "*.deb" -o -name "*.AppImage" \) -exec cp {} bundle-out/ \;
+          BUNDLE_DIR="src-tauri/target/${{ matrix.tauri_target }}/release/bundle"
+          find "$BUNDLE_DIR" -maxdepth 3 -type f \( -name "*.exe" -o -name "*.msi" -o -name "*.dmg" -o -name "*.deb" -o -name "*.AppImage" \) -exec cp {} bundle-out/ \;
+          if [ "${{ matrix.platform }}" = "macos-latest" ] && [ -d "$BUNDLE_DIR/macos" ]; then
+            for app in "$BUNDLE_DIR/macos"/*.app; do
+              [ -d "$app" ] && (cd "$BUNDLE_DIR/macos" && zip -r "$GITHUB_WORKSPACE/bundle-out/$(basename "$app" .app)-macos.zip" "$(basename "$app")")
+            done
+          fi
           ls -lh bundle-out/
       - uses: actions/upload-artifact@v4
         with:

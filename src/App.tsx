@@ -379,7 +379,7 @@ export function App() {
       title: `سورة ${meta?.name || currentRecitation.surahName}`,
       artist: reciterProfile.name,
       album: `القارئ فريد حسين — ${currentRecitation.rewaya}`,
-      artworkUrl: `${import.meta.env.BASE_URL || '/'}pwa-512x512.png`,
+      artworkUrl: `${import.meta.env.BASE_URL || '/'}app-icon-512.png`,
       isPlaying,
       durationSec,
       currentSec: currentTimeSec,
