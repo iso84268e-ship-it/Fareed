@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="64" y1="32" x2="448" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#9E4529"/>
+      <stop offset="55%" stop-color="#8D3C23"/>
+      <stop offset="100%" stop-color="#612412"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="128" y1="64" x2="384" y2="448" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F5DC93"/>
+      <stop offset="50%" stop-color="#C69A32"/>
+      <stop offset="100%" stop-color="#9C7318"/>
+    </linearGradient>
+    <linearGradient id="parchmentGrad" x1="256" y1="84" x2="256" y2="424" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFDF8"/>
+      <stop offset="100%" stop-color="#F2E7D3"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Squircle manuscript background -->
+  <rect width="512" height="512" rx="116" fill="url(#bgGrad)"/>
+
+  <!-- Subtle outer filigree border -->
+  <rect x="24" y="24" width="464" height="464" rx="96" stroke="url(#goldGrad)" stroke-width="3" stroke-opacity="0.45"/>
+
+  <!-- Pointed Mihrab Niche -->
+  <path d="M256 76 C 188 106, 128 162, 128 232 L 128 424 L 384 424 L 384 232 C 384 162, 324 106, 256 76 Z"
+        fill="url(#parchmentGrad)" stroke="url(#goldGrad)" stroke-width="10" stroke-linejoin="round"/>
+
+  <!-- Inner Double Arch Rule -->
+  <path d="M256 102 C 200 128, 152 176, 152 234 L 152 402 L 360 402 L 360 234 C 360 176, 312 128, 256 102 Z"
+        stroke="url(#goldGrad)" stroke-width="3.5" stroke-opacity="0.65" fill="none"/>
+
+  <!-- 8-Pointed Rub el Hizb Crown Medallion -->
+  <g transform="translate(256, 182)">
+    <rect x="-22" y="-22" width="44" height="44" rx="5" fill="#8D3C23" fill-opacity="0.08" stroke="url(#goldGrad)" stroke-width="4"/>
+    <rect x="-22" y="-22" width="44" height="44" rx="5" transform="rotate(45)" fill="#8D3C23" fill-opacity="0.08" stroke="url(#goldGrad)" stroke-width="4"/>
+    <circle cx="0" cy="0" r="10" fill="#8D3C23"/>
+    <circle cx="0" cy="0" r="4" fill="#F5DC93"/>
+  </g>
+
+  <!-- Open Illuminated Mushaf -->
+  <path d="M256 268 C 228 242, 192 238, 166 244 L 166 346 C 194 340, 228 344, 256 368 C 284 344, 318 340, 346 346 L 346 244 C 320 238, 284 242, 256 268 Z"
+        fill="#8D3C23" stroke="url(#goldGrad)" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M256 268 L 256 368" stroke="#F5DC93" stroke-width="3.5" stroke-linecap="round"/>
+
+  <!-- Sacred calligraphy lines inside Mushaf -->
+  <path d="M188 274 C 204 270, 220 272, 236 280 M188 298 C 204 294, 220 296, 236 304 M188 322 C 204 318, 220 320, 236 328"
+        stroke="#F5DC93" stroke-width="4.5" stroke-linecap="round" stroke-opacity="0.88"/>
+  <path d="M324 274 C 308 270, 292 272, 276 280 M324 298 C 308 294, 292 296, 276 304 M324 322 C 308 318, 292 320, 276 328"
+        stroke="#F5DC93" stroke-width="4.5" stroke-linecap="round" stroke-opacity="0.88"/>
+
+  <!-- Rahle Book Stand -->
+  <path d="M196 368 L 176 394 M316 368 L 336 394 M168 394 L 344 394"
+        stroke="url(#goldGrad)" stroke-width="6" stroke-linecap="round"/>
+</svg>
