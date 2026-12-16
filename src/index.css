@@ -210,6 +210,10 @@
   font-family: 'Reem Kufi', 'Amiri', serif;
 }
 
+.font-diwani {
+  font-family: 'Diwani Letter', 'DecoType Naskh', 'Amiri', 'Tajawal', serif;
+}
+
 .pb-safe {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }

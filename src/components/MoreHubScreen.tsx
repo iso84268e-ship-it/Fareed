@@ -223,8 +223,8 @@ export const MoreHubScreen: React.FC<MoreHubScreenProps> = ({
 
       {/* Subtle Maker Footer */}
       <footer className="pt-2 text-center space-y-0.5">
-        <p className="font-kufi text-xs font-bold text-[var(--accent-primary)]">
-          {makerConfig.makerTitle}
+        <p className="font-diwani text-sm font-normal text-[var(--accent-primary)]">
+          بقلم إســـــلام رمـــضــــان
         </p>
         <p className="text-[11px] text-[var(--ink-muted)]">{makerConfig.copyrightText}</p>
       </footer>
