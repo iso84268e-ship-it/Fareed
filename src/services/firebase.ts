@@ -48,7 +48,7 @@ export const auth = getAuth(app);
 export const db = initializeFirestore(
   app,
   { experimentalAutoDetectLongPolling: true },
-  firebaseConfig.firestoreDatabaseId
+  firebaseConfig.firestoreDatabaseId || '(default)'
 );
 export const storage = getStorage(app);
 
@@ -244,7 +244,8 @@ export function subscribeToRecitations(
       onData(list);
     },
     (err) => {
-      console.error('Recitations snapshot error:', err);
+      console.warn('Recitations snapshot unavailable:', err.code || err.message);
+      onData([]);
       if (onError) onError(err);
     }
   );
