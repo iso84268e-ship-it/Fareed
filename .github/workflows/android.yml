@@ -35,9 +35,10 @@ jobs:
         env:
           CI: 'true'
         run: |
-          npm install --no-save --legacy-peer-deps @capacitor/cli@^9.2.0 @capacitor/android@^9.2.0
+          npm install --no-save --legacy-peer-deps @capacitor/cli@^9.2.0 @capacitor/android@^9.2.0 @capacitor/assets@^4.0.0
           rm -rf android
           npx cap add android
+          npx capacitor-assets generate --android --assetPath resources --androidProject android
           npx cap sync android
           chmod +x android/gradlew
       - name: Build Debug APK

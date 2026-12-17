@@ -22,9 +22,10 @@ jobs:
         env:
           CI: 'true'
         run: |
-          npm install --no-save --legacy-peer-deps @capacitor/cli@^9.2.0 @capacitor/ios@^9.2.0
+          npm install --no-save --legacy-peer-deps @capacitor/cli@^9.2.0 @capacitor/ios@^9.2.0 @capacitor/assets@^4.0.0
           rm -rf ios
           npx cap add ios
+          npx capacitor-assets generate --ios --assetPath resources --iosProject ios/App
           npx cap sync ios
       - name: Build Unsigned Archive & IPA
         working-directory: ios/App

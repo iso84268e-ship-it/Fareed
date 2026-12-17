@@ -54,9 +54,10 @@ jobs:
             yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
             "$SDKMANAGER" "platforms;android-37" "build-tools;37.0.0" || true
           fi
-          npm install --no-save --legacy-peer-deps @capacitor/cli@^9.2.0 @capacitor/android@^9.2.0
+          npm install --no-save --legacy-peer-deps @capacitor/cli@^9.2.0 @capacitor/android@^9.2.0 @capacitor/assets@^4.0.0
           rm -rf android
           npx cap add android
+          npx capacitor-assets generate --android --assetPath resources --androidProject android
           npx cap sync android
           chmod +x android/gradlew
           (cd android && GRADLE_OPTS="-Dorg.gradle.jvmargs=-Xmx3072m" ./gradlew assembleDebug --no-daemon)
