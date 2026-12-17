@@ -136,13 +136,46 @@ export const SyncTimingModal: React.FC<SyncTimingModalProps> = ({
   const localFileRef = useRef<HTMLInputElement | null>(null);
   const importFileRef = useRef<HTMLInputElement | null>(null);
   const rafRef = useRef<number | null>(null);
+  const blobUrlRef = useRef<string | null>(null);
+
+  const assignAudioSrc = useCallback((nextSrc: string) => {
+    if (blobUrlRef.current && blobUrlRef.current !== nextSrc) {
+      URL.revokeObjectURL(blobUrlRef.current);
+      blobUrlRef.current = null;
+    }
+    if (nextSrc.startsWith('blob:')) {
+      blobUrlRef.current = nextSrc;
+    }
+    setAudioSrc(nextSrc);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (blobUrlRef.current) {
+        URL.revokeObjectURL(blobUrlRef.current);
+        blobUrlRef.current = null;
+      }
+    };
+  }, []);
 
   // Load Quran verses + cached local audio URL if available
   useEffect(() => {
     if (!isOpen) return;
-    getSurahVerses(recitation.surahNumber).then(setVerses);
-    getCachedAudioUrl(recitation.audioUrl).then(setAudioSrc);
-  }, [isOpen, recitation.surahNumber, recitation.audioUrl]);
+    let active = true;
+    getSurahVerses(recitation.surahNumber).then((v) => {
+      if (active) setVerses(v);
+    });
+    getCachedAudioUrl(recitation.audioUrl).then((url) => {
+      if (!active) {
+        if (url.startsWith('blob:')) URL.revokeObjectURL(url);
+        return;
+      }
+      assignAudioSrc(url);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isOpen, recitation.surahNumber, recitation.audioUrl, assignAudioSrc]);
 
   // Persist offline draft automatically
   useEffect(() => {
@@ -329,7 +362,7 @@ export const SyncTimingModal: React.FC<SyncTimingModalProps> = ({
     setStatusNotice(null);
     try {
       const localObjUrl = URL.createObjectURL(file);
-      setAudioSrc(localObjUrl);
+      assignAudioSrc(localObjUrl);
       const result = await analyzeAudioBlob(file, 160);
       setDurationMs(result.durationMs);
       setWaveformPeaks(result.waveformPeaks);
@@ -463,19 +496,23 @@ export const SyncTimingModal: React.FC<SyncTimingModalProps> = ({
   const handleExportJson = () => {
     const payload = buildTimingPayload();
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const objUrl = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
+    a.href = objUrl;
     a.download = `timings-surah-${recitation.surahNumber}.json`;
     a.click();
+    window.setTimeout(() => URL.revokeObjectURL(objUrl), 1000);
   };
 
   const handleExportVtt = () => {
     const vtt = exportSegmentsToVtt(segments);
     const blob = new Blob([vtt], { type: 'text/vtt' });
+    const objUrl = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
+    a.href = objUrl;
     a.download = `timings-surah-${recitation.surahNumber}.vtt`;
     a.click();
+    window.setTimeout(() => URL.revokeObjectURL(objUrl), 1000);
   };
 
   const buildTimingPayload = (): RecitationTiming => {

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 interface ReciterPortraitProps {
   src?: string;
@@ -19,9 +19,15 @@ export const ReciterPortrait: React.FC<ReciterPortraitProps> = ({
   imgClassName = '',
   focalPoint = { x: 50, y: 20 },
 }) => {
-  const [fallbackFailed, setFallbackFailed] = useState(false);
+  const [remoteFailed, setRemoteFailed] = useState(false);
+  const [localFailed, setLocalFailed] = useState(false);
 
-  const isCustomRemote = Boolean(src && /^https?:\/\//i.test(src));
+  useEffect(() => {
+    setRemoteFailed(false);
+    setLocalFailed(false);
+  }, [src]);
+
+  const isCustomRemote = Boolean(src && /^https?:\/\//i.test(src) && !remoteFailed);
   const preferredDim = size === 'hero' ? '1024' : size === 'md' ? '512' : '256';
   const base = import.meta.env.BASE_URL || '/';
   const avifSrc = `${base}assets/images/reciter-portrait-${preferredDim}.avif`;
@@ -30,7 +36,7 @@ export const ReciterPortrait: React.FC<ReciterPortraitProps> = ({
 
   const objectPos = `${focalPoint.x}% ${focalPoint.y}%`;
 
-  if (fallbackFailed) {
+  if (localFailed) {
     return (
       <div
         className={`flex items-center justify-center bg-[var(--bg-elevated)] text-[var(--accent-primary)] ${className}`}
@@ -53,7 +59,7 @@ export const ReciterPortrait: React.FC<ReciterPortraitProps> = ({
           loading={size === 'hero' ? 'eager' : 'lazy'}
           decoding="async"
           style={{ objectPosition: objectPos }}
-          onError={() => setFallbackFailed(true)}
+          onError={() => setRemoteFailed(true)}
           className={`w-full h-full object-cover ${imgClassName}`}
         />
       ) : (
@@ -66,7 +72,7 @@ export const ReciterPortrait: React.FC<ReciterPortraitProps> = ({
             loading={size === 'hero' ? 'eager' : 'lazy'}
             decoding="async"
             style={{ objectPosition: objectPos }}
-            onError={() => setFallbackFailed(true)}
+            onError={() => setLocalFailed(true)}
             className={`w-full h-full object-cover ${imgClassName}`}
           />
         </picture>

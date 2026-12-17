@@ -49,7 +49,7 @@ import {
   OrnateNumeral,
 } from './IslamicIcons';
 import { toArabicDigits } from '../utils/arabicNumbers';
-import { shareContent, triggerHaptic } from '../platform';
+import { getShareableAppUrl, shareContent, triggerHaptic } from '../platform';
 
 interface AzkarScreenProps {
   hapticsEnabled?: boolean;
@@ -225,7 +225,7 @@ export const AzkarScreen: React.FC<AzkarScreenProps> = ({
     const res = await shareContent({
       title: `${dhikr.title} — حصن المسلم`,
       text: fullText,
-      url: window.location.origin,
+      url: getShareableAppUrl(),
     });
     if (res === 'copied') {
       setCopiedId(dhikr.id);

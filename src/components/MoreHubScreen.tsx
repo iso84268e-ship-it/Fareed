@@ -11,7 +11,7 @@ import {
   DiwanCrownIcon,
   IlluminatedMushafIcon,
 } from './IslamicIcons';
-import { getCachedStorageBytes } from '../services/audioCache';
+import { AUDIO_CACHE_UPDATED_EVENT, getCachedStorageBytes } from '../services/audioCache';
 import { toArabicDigits } from '../utils/arabicNumbers';
 
 interface MoreHubScreenProps {
@@ -34,13 +34,16 @@ export const MoreHubScreen: React.FC<MoreHubScreenProps> = ({
   const [cachedMb, setCachedMb] = useState<string | null>(null);
 
   useEffect(() => {
-    getCachedStorageBytes()
-      .then((bytes) => {
-        if (bytes > 0) {
-          setCachedMb((bytes / (1024 * 1024)).toFixed(1));
-        }
-      })
-      .catch(() => {});
+    const refresh = () => {
+      getCachedStorageBytes()
+        .then((bytes) => {
+          setCachedMb(bytes > 0 ? (bytes / (1024 * 1024)).toFixed(1) : null);
+        })
+        .catch(() => {});
+    };
+    refresh();
+    window.addEventListener(AUDIO_CACHE_UPDATED_EVENT, refresh);
+    return () => window.removeEventListener(AUDIO_CACHE_UPDATED_EVENT, refresh);
   }, [downloadedCount]);
 
   const gridCards: Array<{

@@ -2,13 +2,13 @@ import React, { useEffect, useState } from 'react';
 import {
   ARAB_CITIES,
   CALCULATION_METHOD_OPTIONS,
-  DEFAULT_PRAYER_OFFSETS,
+  PRAYER_PREFS_STORAGE_KEY,
   getPrayerTimes,
+  loadStoredPrayerPrefs,
   type PrayerCity,
-  type PrayerMadhabId,
   type PrayerNameKey,
-  type PrayerOffsets,
   type PrayerTimesData,
+  type StoredPrayerPrefs,
 } from '../services/prayerTimes';
 import type { DigitsMode } from '../types';
 import { MapPin, Compass, SlidersHorizontal, BellRing } from 'lucide-react';
@@ -22,17 +22,7 @@ interface PrayerTimesScreenProps {
   onPrayerPhaseUpdate?: (phase: PrayerTimesData['horizonPhase']) => void;
 }
 
-const PREFS_KEY = 'fareed_prayer_prefs_v2';
-
-interface StoredPrayerPrefs {
-  cityName: string;
-  useGPS: boolean;
-  customCoords: { lat: number; lng: number; timeZone: string } | null;
-  method: string;
-  madhab: PrayerMadhabId;
-  offsets: PrayerOffsets;
-  enabledPrayers: Record<string, boolean>;
-}
+const PREFS_KEY = PRAYER_PREFS_STORAGE_KEY;
 
 const PRAYER_LIST: Array<{ key: PrayerNameKey; label: string }> = [
   { key: 'fajr', label: 'الفجر' },
@@ -47,30 +37,7 @@ export const PrayerTimesScreen: React.FC<PrayerTimesScreenProps> = ({
   digitsMode,
   onPrayerPhaseUpdate,
 }) => {
-  const [prefs, setPrefs] = useState<StoredPrayerPrefs>(() => {
-    try {
-      const raw = localStorage.getItem(PREFS_KEY);
-      if (raw) return JSON.parse(raw) as StoredPrayerPrefs;
-    } catch {
-      // ignore
-    }
-    return {
-      cityName: ARAB_CITIES[0].name,
-      useGPS: false,
-      customCoords: null,
-      method: ARAB_CITIES[0].method,
-      madhab: 'shafi',
-      offsets: { ...DEFAULT_PRAYER_OFFSETS },
-      enabledPrayers: {
-        fajr: true,
-        sunrise: false,
-        dhuhr: true,
-        asr: true,
-        maghrib: true,
-        isha: true,
-      },
-    };
-  });
+  const [prefs, setPrefs] = useState<StoredPrayerPrefs>(() => loadStoredPrayerPrefs());
 
   const [showManualCoords, setShowManualCoords] = useState(false);
   const [manualLat, setManualLat] = useState('30.0444');

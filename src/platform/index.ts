@@ -21,6 +21,25 @@ export function isNativePlatform(): boolean {
   return getPlatformKind() !== 'web';
 }
 
+const PUBLIC_APP_URL = 'https://iso84268e-ship-it.github.io/Fareed/';
+
+export function getShareableAppUrl(query?: string): string {
+  const cleanQuery = query ? `?${query.replace(/^\?/, '')}` : '';
+  if (typeof window !== 'undefined' && !isNativePlatform()) {
+    const host = window.location.hostname.toLowerCase();
+    const isLocalHost =
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '0.0.0.0' ||
+      host.endsWith('.localhost');
+    if (!isLocalHost && /^https?:$/i.test(window.location.protocol)) {
+      const basePath = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
+      return `${window.location.origin}${basePath}${cleanQuery}`;
+    }
+  }
+  return `${PUBLIC_APP_URL}${cleanQuery}`;
+}
+
 export async function triggerHaptic(
   kind: 'light' | 'medium' | 'heavy' = 'light',
   enabled = true

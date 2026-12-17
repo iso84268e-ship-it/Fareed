@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronRight,
   Upload,
@@ -93,6 +93,19 @@ export const MihrabScreen: React.FC<MihrabScreenProps> = ({
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileSavedMsg, setProfileSavedMsg] = useState<string | null>(null);
 
+  useEffect(() => {
+    setProfileName(reciterProfile.name);
+    setProfileBio(reciterProfile.bio);
+    setFocalX(reciterProfile.portraitFocalPoint?.x ?? 50);
+    setFocalY(reciterProfile.portraitFocalPoint?.y ?? 20);
+    setYoutube(reciterProfile.socialLinks.youtube || '');
+    setTelegram(reciterProfile.socialLinks.telegram || '');
+    setWhatsapp(reciterProfile.socialLinks.whatsapp || '');
+    setInstagram(reciterProfile.socialLinks.instagram || '');
+    setFacebook(reciterProfile.socialLinks.facebook || '');
+    setXLink(reciterProfile.socialLinks.x || '');
+  }, [reciterProfile]);
+
   // Notification Broadcast
   const [notifTitle, setNotifTitle] = useState('');
   const [notifMessage, setNotifMessage] = useState('');
@@ -161,12 +174,50 @@ export const MihrabScreen: React.FC<MihrabScreenProps> = ({
     }
   };
 
+  const probeRemoteDurationSec = (url: string): Promise<number | null> =>
+    new Promise((resolve) => {
+      const audio = new Audio();
+      const timeout = window.setTimeout(() => {
+        audio.src = '';
+        resolve(null);
+      }, 3500);
+      audio.preload = 'metadata';
+      audio.onloadedmetadata = () => {
+        window.clearTimeout(timeout);
+        const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? Math.round(audio.duration) : null;
+        audio.src = '';
+        resolve(dur);
+      };
+      audio.onerror = () => {
+        window.clearTimeout(timeout);
+        resolve(null);
+      };
+      audio.src = url;
+    });
+
+  const handleClearSelectedFile = () => {
+    setSelectedFile(null);
+    setDurationSec(0);
+    setWaveformPeaks([]);
+    setSha256('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
   const handleSubmitRecitation = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedFile && !directAudioUrl.trim()) {
+    const trimmedDirectUrl = directAudioUrl.trim();
+    if (!selectedFile && !trimmedDirectUrl) {
       setUploadNotice({
         type: 'error',
         text: 'يرجى اختيار ملف صوتي من الجهاز أو إدخال رابط MP3/M4A مباشر.',
+      });
+      return;
+    }
+
+    if (!selectedFile && !/^https?:\/\/.+/i.test(trimmedDirectUrl)) {
+      setUploadNotice({
+        type: 'error',
+        text: 'يرجى إدخال رابط صوتي صحيح يبدأ بـ https:// أو http://.',
       });
       return;
     }
@@ -177,16 +228,20 @@ export const MihrabScreen: React.FC<MihrabScreenProps> = ({
 
     try {
       const surahMeta = getSurahMeta(selectedSurah);
-      let finalUrl = directAudioUrl.trim();
+      let finalUrl = trimmedDirectUrl;
       let storagePath: string | undefined;
+      let measuredDuration = durationSec;
 
       if (selectedFile) {
         const cleanName = selectedFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
         storagePath = `recitations/${selectedSurah}_${Date.now()}_${cleanName}`;
         finalUrl = await uploadAudioToStorage(selectedFile, storagePath, setUploadPct);
+      } else if (!measuredDuration) {
+        const probed = await probeRemoteDurationSec(finalUrl);
+        if (probed) measuredDuration = probed;
       }
 
-      const resolvedDuration = Math.max(1, durationSec || 60);
+      const resolvedDuration = Math.max(1, measuredDuration || 60);
       const extMatch = (selectedFile?.name || finalUrl).match(/\.(mp3|m4a|ogg|opus|wav)/i);
       const format = (extMatch?.[1]?.toLowerCase() as Recitation['format']) || 'mp3';
 
@@ -511,7 +566,8 @@ export const MihrabScreen: React.FC<MihrabScreenProps> = ({
               </div>
               <button
                 type="button"
-                onClick={() => setSelectedFile(null)}
+                onClick={handleClearSelectedFile}
+                aria-label="إزالة الملف المختار"
                 className="w-8 h-8 rounded-xl border border-[var(--border-subtle)] flex items-center justify-center cursor-pointer"
               >
                 <X className="w-4 h-4" />

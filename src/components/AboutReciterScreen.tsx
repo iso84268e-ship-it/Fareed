@@ -9,7 +9,7 @@ import {
   MakerPlatformIcon,
 } from './IslamicIcons';
 import { ReciterPortrait } from './ReciterPortrait';
-import { shareContent } from '../platform';
+import { getShareableAppUrl, shareContent } from '../platform';
 
 interface AboutReciterScreenProps {
   reciterProfile: ReciterProfile;
@@ -45,7 +45,7 @@ export const AboutReciterScreen: React.FC<AboutReciterScreenProps> = ({
     const res = await shareContent({
       title: reciterProfile.name || 'القارئ الشيخ فريد حسين',
       text: `${reciterProfile.name || 'القارئ الشيخ فريد حسين'} — تلاوات قرآنية خاشعة برواية حفص عن عاصم`,
-      url: window.location.origin,
+      url: getShareableAppUrl(),
     });
     if (res === 'copied') {
       setCopiedLink(true);

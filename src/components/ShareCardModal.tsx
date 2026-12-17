@@ -3,7 +3,7 @@ import { Share2, Download, Copy, Check } from 'lucide-react';
 import { LuxuryModal } from './LuxuryModal';
 import { ScrollShareEmblem, IslamicStarEmblem } from './IslamicIcons';
 import { toArabicDigits } from '../utils/arabicNumbers';
-import { shareContent } from '../platform';
+import { getShareableAppUrl, shareContent } from '../platform';
 
 export interface ShareVerseInput {
   surahNumber: number;
@@ -28,7 +28,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({
   const [copied, setCopied] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
-  const shareUrl = `${window.location.origin}/?surah=${verse.surahNumber}&ayah=${verse.ayahNumber}`;
+  const shareUrl = getShareableAppUrl(`surah=${verse.surahNumber}&ayah=${verse.ayahNumber}`);
   const shareText = `﴿ ${verse.text} ﴾\n[${verse.surahName}: ${toArabicDigits(verse.ayahNumber)}] — بصوت ${reciterName} (${rewaya})`;
 
   const handleCopyLink = async () => {

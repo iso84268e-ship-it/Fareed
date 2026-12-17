@@ -5,7 +5,8 @@ import {
   registerWithEmail,
   requestPasswordReset,
 } from '../services/firebase';
-import { Mail, Lock, User, AlertCircle, Loader2, CheckCircle2 } from 'lucide-react';
+import { isNativePlatform } from '../platform';
+import { Mail, Lock, User, AlertCircle, Loader2, CheckCircle2, KeyRound } from 'lucide-react';
 import { LuxuryModal } from './LuxuryModal';
 import { NobleSealIcon } from './IslamicIcons';
 
@@ -20,6 +21,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onSuccess,
   onOpenLegal,
 }) => {
+  const isNative = isNativePlatform();
   const [mode, setMode] = useState<'login' | 'register' | 'reset'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -37,19 +39,31 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       if (profile) {
         onSuccess?.();
         onClose();
-      } else {
-        setInfoMsg('جاري التحويل لتسجيل الدخول بحساب Google...');
       }
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code;
-      if (code === 'auth/network-request-failed') {
+      if (code === 'auth/native-google-unsupported') {
+        setErrorMsg(
+          'تسجيل الدخول عبر المتصفح غير مدعوم داخل نسخة التطبيق المثبتة؛ استخدم البريد الإلكتروني وكلمة المرور للدخول مباشرة هنا.'
+        );
+      } else if (code === 'auth/network-request-failed') {
         setErrorMsg('تعذر الاتصال بخدمة تسجيل الدخول، يرجى التحقق من اتصال الإنترنت.');
-      } else if (code === 'auth/popup-closed-by-user') {
+      } else if (
+        code === 'auth/popup-closed-by-user' ||
+        code === 'auth/cancelled-popup-request'
+      ) {
         setErrorMsg('تم إغلاق نافذة تسجيل الدخول قبل إتمام المصادقة.');
-      } else if (code === 'auth/popup-blocked') {
-        setErrorMsg('حظر المتصفح النافذة المنبثقة، يرجى السماح بالنوافذ المنبثقة.');
+      } else if (
+        code === 'auth/popup-blocked' ||
+        code === 'auth/operation-not-supported-in-this-environment'
+      ) {
+        setErrorMsg('تعذر فتح نافذة Google في هذه البيئة؛ استخدم البريد الإلكتروني وكلمة المرور للدخول داخل التطبيق.');
+      } else if (code === 'auth/unauthorized-domain') {
+        setErrorMsg('هذا النطاق غير مصرّح له بمصادقة Google؛ يمكنك الدخول مباشرة بالبريد الإلكتروني وكلمة المرور.');
+      } else if (code === 'auth/too-many-requests') {
+        setErrorMsg('تمت محاولات كثيرة متتالية؛ يرجى الانتظار قليلًا ثم إعادة المحاولة.');
       } else {
-        setErrorMsg('تعذر تسجيل الدخول بحساب Google حاليًا، يمكنك المحاولة بالبريد الإلكتروني.');
+        setErrorMsg('تعذر تسجيل الدخول بحساب Google حاليًا، يمكنك الدخول مباشرة بالبريد الإلكتروني.');
       }
     } finally {
       setLoading(false);
@@ -61,7 +75,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setErrorMsg('');
     setInfoMsg('');
 
-    if (!email.trim()) {
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
       setErrorMsg('يرجى إدخال البريد الإلكتروني.');
       return;
     }
@@ -71,18 +86,25 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
 
+    if (mode === 'register' && password.length < 6) {
+      setErrorMsg('يجب أن تتكون كلمة المرور من ٦ أحرف على الأقل.');
+      return;
+    }
+
     setLoading(true);
     try {
       if (mode === 'reset') {
-        await requestPasswordReset(email.trim());
-        setInfoMsg('تم إرسال رابط استعادة كلمة المرور إلى بريدك الإلكتروني إن كان مسجلًا لدينا.');
+        await requestPasswordReset(cleanEmail);
+        setInfoMsg(
+          'تم إرسال رابط تعيين/استعادة كلمة المرور إلى بريدك الإلكتروني. افتح الرسالة وأنشئ كلمة مرورك ثم عد لتسجيل الدخول هنا داخل التطبيق.'
+        );
         return;
       }
 
       if (mode === 'register') {
-        await registerWithEmail(email.trim(), password, name.trim() || 'مستخدم كريم');
+        await registerWithEmail(cleanEmail, password, name.trim() || 'مستخدم كريم');
       } else {
-        await loginWithEmail(email.trim(), password);
+        await loginWithEmail(cleanEmail, password);
       }
       onSuccess?.();
       onClose();
@@ -93,13 +115,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         code === 'auth/wrong-password' ||
         code === 'auth/invalid-credential'
       ) {
-        setErrorMsg('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
+        setErrorMsg(
+          'البريد الإلكتروني أو كلمة المرور غير صحيحة. إن كنت قد سجلت سابقًا بحساب Google ولم تنشئ كلمة مرور بعد، اختر «نسيت كلمة المرور؟» لتعيين كلمة مرور جديدة.'
+        );
       } else if (code === 'auth/email-already-in-use') {
-        setErrorMsg('هذا البريد الإلكتروني مسجل بالفعل؛ يمكنك تسجيل الدخول مباشرة.');
+        setErrorMsg('هذا البريد الإلكتروني مسجل بالفعل؛ يمكنك تسجيل الدخول مباشرة أو استعادة كلمة المرور.');
       } else if (code === 'auth/weak-password') {
         setErrorMsg('كلمة المرور ضعيفة؛ يجب أن تتكون من ٦ أحرف على الأقل.');
       } else if (code === 'auth/invalid-email') {
         setErrorMsg('صيغة البريد الإلكتروني غير صحيحة.');
+      } else if (code === 'auth/too-many-requests') {
+        setErrorMsg('تم تعليق المحاولات مؤقتًا لكثرة الإدخالات؛ يرجى المحاولة بعد دقائق أو إعادة تعيين كلمة المرور.');
+      } else if (code === 'auth/user-disabled') {
+        setErrorMsg('تم إيقاف هذا الحساب من الإدارة؛ يرجى التواصل مع مشرف التطبيق.');
+      } else if (code === 'auth/operation-not-allowed') {
+        setErrorMsg('طريقة الدخول هذه غير مفعّلة حاليًا في إعدادات الخادم.');
       } else if (code === 'auth/network-request-failed') {
         setErrorMsg('تعذر الاتصال بالخادم، يرجى التحقق من اتصال الإنترنت.');
       } else {
@@ -114,7 +144,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     mode === 'register'
       ? 'إنشاء حساب جديد'
       : mode === 'reset'
-        ? 'استعادة كلمة المرور'
+        ? 'تعيين أو استعادة كلمة المرور'
         : 'تسجيل الدخول';
 
   return (
@@ -140,7 +170,31 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         </div>
       )}
 
-      {mode !== 'reset' && (
+      {isNative && mode === 'login' && (
+        <div className="p-3.5 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-hairline)] text-xs text-[var(--ink-primary)] space-y-1.5 text-right">
+          <div className="font-extrabold text-[var(--accent-primary)] flex items-center gap-1.5">
+            <KeyRound className="w-3.5 h-3.5 text-[var(--accent-gold)] shrink-0" />
+            <span>دخول مباشر داخل التطبيق</span>
+          </div>
+          <p className="text-[11px] text-[var(--ink-muted)] leading-relaxed">
+            أدخل بريدك الإلكتروني وكلمة المرور للدخول فورًا داخل التطبيق دون فتح المتصفح. وإن كان حسابك مرتبطًا بـ Google سابقًا، اضغط{' '}
+            <button
+              type="button"
+              onClick={() => {
+                setMode('reset');
+                setErrorMsg('');
+                setInfoMsg('');
+              }}
+              className="font-bold text-[var(--accent-primary)] underline cursor-pointer"
+            >
+              تعيين كلمة مرور لحسابك
+            </button>
+            .
+          </p>
+        </div>
+      )}
+
+      {!isNative && mode !== 'reset' && (
         <>
           <button
             type="button"
@@ -177,6 +231,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="مثال: عبد الله محمد"
+                autoComplete="name"
                 className="w-full min-h-[46px] pl-3.5 pr-10 py-2.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-sm text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
               />
               <User className="w-4 h-4 text-[var(--accent-gold)] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -195,6 +250,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               onChange={(e) => setEmail(e.target.value)}
               placeholder="name@example.com"
               required
+              autoComplete="email"
               dir="ltr"
               className="w-full min-h-[46px] pl-3.5 pr-10 py-2.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-sm text-[var(--ink-primary)] text-left focus:outline-none focus:border-[var(--accent-primary)]"
             />
@@ -229,6 +285,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
                 required
+                autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
                 dir="ltr"
                 className="w-full min-h-[46px] pl-3.5 pr-10 py-2.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-sm text-[var(--ink-primary)] text-left focus:outline-none focus:border-[var(--accent-primary)]"
               />
@@ -252,7 +309,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               {mode === 'register'
                 ? 'إنشاء حساب'
                 : mode === 'reset'
-                  ? 'إرسال رابط الاستعادة'
+                  ? 'إرسال رابط التعيين والاستعادة'
                   : 'تسجيل الدخول'}
             </span>
           )}

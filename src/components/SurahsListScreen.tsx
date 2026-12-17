@@ -16,6 +16,7 @@ import type { DigitsMode, Recitation, ReciterProfile } from '../types';
 import { SURAHS_META } from '../data/quranData';
 import { normalizeArabicForSearch, toArabicDigits, formatArabicClock } from '../utils/arabicNumbers';
 import {
+  AUDIO_CACHE_UPDATED_EVENT,
   cacheAudioFile,
   getCachedAudioList,
   removeCachedAudio,
@@ -78,8 +79,16 @@ export const SurahsListScreen: React.FC<SurahsListScreenProps> = ({
 
   useEffect(() => {
     const urls = recitations.map((r) => r.audioUrl).filter(Boolean);
-    if (!urls.length) return;
-    getCachedAudioList(urls).then(setCachedMap);
+    const refresh = () => {
+      if (!urls.length) {
+        setCachedMap({});
+        return;
+      }
+      getCachedAudioList(urls).then(setCachedMap).catch(() => {});
+    };
+    refresh();
+    window.addEventListener(AUDIO_CACHE_UPDATED_EVENT, refresh);
+    return () => window.removeEventListener(AUDIO_CACHE_UPDATED_EVENT, refresh);
   }, [recitations]);
 
   const handleToggleDownload = async (rec: Recitation, e: React.MouseEvent) => {

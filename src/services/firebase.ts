@@ -3,11 +3,10 @@ import {
   getAuth,
   GoogleAuthProvider,
   signInWithPopup,
-  signInWithRedirect,
-  getRedirectResult,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   sendPasswordResetEmail,
+  sendEmailVerification,
   deleteUser,
   signOut,
   updateProfile,
@@ -127,6 +126,8 @@ export async function ensureUserProfile(user: User): Promise<UserProfile> {
   const userRef = doc(db, 'users', user.uid);
   const resolvedRole = await resolveUserRole(user);
 
+  const providerId = user.providerData?.[0]?.providerId;
+
   try {
     const snap = await getDoc(userRef);
     if (snap.exists()) {
@@ -144,6 +145,8 @@ export async function ensureUserProfile(user: User): Promise<UserProfile> {
         displayName: user.displayName || existing.displayName,
         photoURL: user.photoURL || existing.photoURL,
         role: effectiveRole,
+        emailVerified: user.emailVerified,
+        providerId,
       };
     }
 
@@ -156,7 +159,12 @@ export async function ensureUserProfile(user: User): Promise<UserProfile> {
       createdAt: Date.now(),
     };
     await setDoc(userRef, newProfile);
-    return { ...newProfile, role: resolvedRole };
+    return {
+      ...newProfile,
+      role: resolvedRole,
+      emailVerified: user.emailVerified,
+      providerId,
+    };
   } catch {
     return {
       uid: user.uid,
@@ -164,29 +172,22 @@ export async function ensureUserProfile(user: User): Promise<UserProfile> {
       displayName: user.displayName || 'مستخدم كريم',
       photoURL: user.photoURL,
       role: resolvedRole,
+      emailVerified: user.emailVerified,
+      providerId,
     };
   }
 }
 
 export const loginWithGoogle = async () => {
   if (isNativePlatform()) {
-    await signInWithRedirect(auth, googleProvider);
-    return null;
+    const err = new Error(
+      'تسجيل الدخول عبر متصفح Google غير متاح داخل نسخة التطبيق المثبتة؛ استخدم البريد الإلكتروني وكلمة المرور للدخول مباشرة داخل التطبيق.'
+    ) as Error & { code?: string };
+    err.code = 'auth/native-google-unsupported';
+    throw err;
   }
   const result = await signInWithPopup(auth, googleProvider);
   return ensureUserProfile(result.user);
-};
-
-export const checkGoogleRedirectResult = async () => {
-  try {
-    const result = await getRedirectResult(auth);
-    if (result?.user) {
-      return ensureUserProfile(result.user);
-    }
-  } catch (e) {
-    console.warn('Redirect sign-in check failed:', e);
-  }
-  return null;
 };
 
 export const loginWithEmail = async (email: string, password: string) => {
@@ -201,7 +202,22 @@ export const registerWithEmail = async (
 ) => {
   const result = await createUserWithEmailAndPassword(auth, email, password);
   await updateProfile(result.user, { displayName });
+  await sendEmailVerification(result.user).catch(() => {});
   return ensureUserProfile(result.user);
+};
+
+export const resendCurrentUserVerification = async () => {
+  const current = auth.currentUser;
+  if (!current) throw new Error('يرجى تسجيل الدخول أولًا.');
+  await sendEmailVerification(current);
+};
+
+export const refreshCurrentUserProfile = async (): Promise<UserProfile | null> => {
+  const current = auth.currentUser;
+  if (!current) return null;
+  await current.reload();
+  await current.getIdToken(true).catch(() => {});
+  return ensureUserProfile(current);
 };
 
 export const requestPasswordReset = async (email: string) => {

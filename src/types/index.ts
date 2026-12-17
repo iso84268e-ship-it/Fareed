@@ -23,6 +23,8 @@ export interface UserProfile {
   photoURL?: string | null;
   role: UserRole;
   createdAt?: number;
+  emailVerified?: boolean;
+  providerId?: string;
 }
 
 export interface VerseTiming {

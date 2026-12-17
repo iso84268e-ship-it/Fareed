@@ -60,15 +60,26 @@ export const LuxurySelector: React.FC<LuxurySelectorProps> = ({
   const filteredOptions = useMemo(() => {
     const qNorm = normalizeArabicForSearch(query);
     const qRaw = query.trim().toLowerCase();
+    const qLatin = toArabicDigits(qRaw, 'latin');
     if (!qNorm && !qRaw) return options;
-    return options.filter(
-      (opt) =>
+    return options.filter((opt) => {
+      const labelLatin = toArabicDigits(opt.label, 'latin').toLowerCase();
+      const subtitleLatin = opt.subtitle ? toArabicDigits(opt.subtitle, 'latin').toLowerCase() : '';
+      const badgeLatin = opt.badge ? toArabicDigits(opt.badge, 'latin').toLowerCase() : '';
+      return (
         normalizeArabicForSearch(opt.label).includes(qNorm) ||
         opt.label.toLowerCase().includes(qRaw) ||
+        labelLatin.includes(qLatin) ||
         toArabicDigits(opt.label).includes(qRaw) ||
-        (opt.subtitle && normalizeArabicForSearch(opt.subtitle).includes(qNorm)) ||
-        (opt.badge && (opt.badge.toLowerCase().includes(qRaw) || toArabicDigits(opt.badge).includes(qRaw)))
-    );
+        (opt.subtitle &&
+          (normalizeArabicForSearch(opt.subtitle).includes(qNorm) ||
+            subtitleLatin.includes(qLatin))) ||
+        (opt.badge &&
+          (opt.badge.toLowerCase().includes(qRaw) ||
+            badgeLatin.includes(qLatin) ||
+            toArabicDigits(opt.badge).includes(qRaw)))
+      );
+    });
   }, [options, query]);
 
   useEffect(() => {

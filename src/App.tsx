@@ -13,7 +13,6 @@ import {
   DEFAULT_MAKER_CONFIG,
   DEFAULT_RECITER_PROFILE,
   auth,
-  checkGoogleRedirectResult,
   ensureUserProfile,
   incrementRecitationListenCount,
   subscribeToMakerConfig,
@@ -21,8 +20,12 @@ import {
   subscribeToReciterProfile,
 } from './services/firebase';
 import { loadSettings, saveSettings } from './services/settingsStore';
-import { getCachedAudioUrl } from './services/audioCache';
-import { ARAB_CITIES, HorizonPhase, getPrayerTimes } from './services/prayerTimes';
+import {
+  AUDIO_CACHE_UPDATED_EVENT,
+  getCachedAudioList,
+  getCachedAudioUrl,
+} from './services/audioCache';
+import { HorizonPhase, getResolvedPrayerTimesFromPrefs } from './services/prayerTimes';
 import { SURAHS_META } from './data/quranData';
 import { registerNativeBackListener, updateMediaSession } from './platform';
 import { SplashScreen } from './components/SplashScreen';
@@ -64,10 +67,9 @@ const FavoritesStorageKey = 'fareed_favorite_surahs_v2';
 const IntroSeenKey = 'fareed_intro_seen_v2';
 
 function computeInitialHorizonPhase(): HorizonPhase {
-  const city = ARAB_CITIES[0];
   try {
-    const times = getPrayerTimes(city.latitude, city.longitude, city.method, city.timeZone);
-    return times.horizonPhase;
+    const { prayerTimes } = getResolvedPrayerTimesFromPrefs('latin');
+    return prayerTimes.horizonPhase;
   } catch {
     return 'noon_parchment';
   }
@@ -164,12 +166,10 @@ export function App() {
     };
   }, []);
 
+  const [downloadedCount, setDownloadedCount] = useState(0);
+
   // Firebase Subscriptions & Auth
   useEffect(() => {
-    checkGoogleRedirectResult().then((profile) => {
-      if (profile) setUser(profile);
-    });
-
     const unsubAuth = onAuthStateChanged(auth, async (fbUser) => {
       if (fbUser) {
         const profile = await ensureUserProfile(fbUser);
@@ -408,7 +408,37 @@ export function App() {
     handleSeekSec,
   ]);
 
-  const downloadedCount = recitations.filter((r) => r.status !== 'draft').length;
+  useEffect(() => {
+    let active = true;
+    const urls = Array.from(
+      new Set(
+        recitations
+          .filter((r) => r.status !== 'draft' && r.audioUrl)
+          .map((r) => r.audioUrl)
+      )
+    );
+
+    const refreshCachedCount = () => {
+      if (urls.length === 0) {
+        if (active) setDownloadedCount(0);
+        return;
+      }
+      getCachedAudioList(urls)
+        .then((map) => {
+          if (!active) return;
+          const count = Object.values(map).filter(Boolean).length;
+          setDownloadedCount(count);
+        })
+        .catch(() => {});
+    };
+
+    refreshCachedCount();
+    window.addEventListener(AUDIO_CACHE_UPDATED_EVENT, refreshCachedCount);
+    return () => {
+      active = false;
+      window.removeEventListener(AUDIO_CACHE_UPDATED_EVENT, refreshCachedCount);
+    };
+  }, [recitations]);
 
   return (
     <div dir="rtl" className="min-h-dvh bg-[var(--bg-canvas)] text-[var(--ink-primary)] bg-manuscript-grid">
@@ -579,6 +609,7 @@ export function App() {
               settings={settings}
               onUpdateSettings={handleUpdateSettings}
               user={user}
+              onUserUpdated={setUser}
               makerConfig={makerConfig}
               onOpenAuth={() => setShowAuthModal(true)}
               onOpenLogoutFlow={() => setShowLogoutModal(true)}

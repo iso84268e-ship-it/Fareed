@@ -9,6 +9,7 @@ import {
   EyeOff,
   Loader2,
   Plus,
+  RefreshCw,
   Search,
   ShieldAlert,
   Sliders,
@@ -33,6 +34,8 @@ import {
   doc,
   fetchAuditLogs,
   getDocs,
+  limit,
+  query,
   saveMakerConfig,
   updateDoc,
 } from '../services/firebase';
@@ -85,6 +88,7 @@ export const DiwanScreen: React.FC<DiwanScreenProps> = ({
   // Users State
   const [usersList, setUsersList] = useState<UserProfile[]>([]);
   const [loadingUsers, setLoadingUsers] = useState(false);
+  const [usersError, setUsersError] = useState<string | null>(null);
   const [userSearch, setUserSearch] = useState('');
 
   // Recitations State
@@ -100,14 +104,19 @@ export const DiwanScreen: React.FC<DiwanScreenProps> = ({
     setMakerDraft(makerConfig);
   }, [makerConfig]);
 
+  const loadUsers = () => {
+    setLoadingUsers(true);
+    setUsersError(null);
+    getDocs(query(collection(db, 'users'), limit(200)))
+      .then((snap) => setUsersList(snap.docs.map((d) => d.data() as UserProfile)))
+      .catch(() => setUsersError('تعذر جلب قائمة المستخدمين، تحقق من الاتصال أو الصلاحيات.'))
+      .finally(() => setLoadingUsers(false));
+  };
+
   useEffect(() => {
     if (!isAuthorizedOwner) return;
-    if (tab === 'users' && usersList.length === 0) {
-      setLoadingUsers(true);
-      getDocs(collection(db, 'users'))
-        .then((snap) => setUsersList(snap.docs.map((d) => d.data() as UserProfile)))
-        .catch(() => {})
-        .finally(() => setLoadingUsers(false));
+    if (tab === 'users' && usersList.length === 0 && !usersError) {
+      loadUsers();
     }
     if (tab === 'audit') {
       setLoadingLogs(true);
@@ -115,7 +124,7 @@ export const DiwanScreen: React.FC<DiwanScreenProps> = ({
         .then(setAuditLogs)
         .finally(() => setLoadingLogs(false));
     }
-  }, [isAuthorizedOwner, tab, usersList.length]);
+  }, [isAuthorizedOwner, tab, usersList.length, usersError]);
 
   const showToast = (msg: string) => {
     setNotice(msg);
@@ -512,21 +521,43 @@ export const DiwanScreen: React.FC<DiwanScreenProps> = ({
       {/* TAB 2: USERS */}
       {tab === 'users' && (
         <div className="space-y-3">
-          <div className="relative">
-            <input
-              type="text"
-              value={userSearch}
-              onChange={(e) => setUserSearch(e.target.value)}
-              placeholder="ابحث بالاسم أو البريد الإلكتروني..."
-              className="w-full min-h-[44px] pr-10 pl-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs sm:text-sm"
-            />
-            <Search className="w-4 h-4 text-[var(--accent-gold)] absolute right-3.5 top-1/2 -translate-y-1/2" />
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1">
+              <input
+                type="text"
+                value={userSearch}
+                onChange={(e) => setUserSearch(e.target.value)}
+                placeholder="ابحث بالاسم أو البريد الإلكتروني..."
+                className="w-full min-h-[44px] pr-10 pl-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs sm:text-sm"
+              />
+              <Search className="w-4 h-4 text-[var(--accent-gold)] absolute right-3.5 top-1/2 -translate-y-1/2" />
+            </div>
+            <button
+              type="button"
+              onClick={loadUsers}
+              disabled={loadingUsers}
+              title="تحديث قائمة المستخدمين"
+              aria-label="تحديث قائمة المستخدمين"
+              className="min-w-[44px] min-h-[44px] rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)] flex items-center justify-center text-[var(--accent-primary)] cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-4 h-4 ${loadingUsers ? 'animate-spin' : ''}`} />
+            </button>
           </div>
+
+          {usersError && (
+            <div className="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/35 text-rose-600 dark:text-rose-300 text-xs font-bold">
+              {usersError}
+            </div>
+          )}
 
           {loadingUsers ? (
             <div className="py-10 flex items-center justify-center gap-2 text-xs text-[var(--ink-muted)]">
               <Loader2 className="w-4 h-4 animate-spin" />
               <span>جاري تحميل المستخدمين...</span>
+            </div>
+          ) : filteredUsers.length === 0 ? (
+            <div className="p-8 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-center text-xs text-[var(--ink-muted)]">
+              لا يوجد مستخدمون مطابقون لبحثك.
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">

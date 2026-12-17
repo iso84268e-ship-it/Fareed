@@ -20,7 +20,7 @@ if (!fs.existsSync(masterIconPath)) {
 
 // 1. Derive exact-dimension PNG / ICO icons from 1024x1024 master PNG
 run('convert', [masterIconPath, '-strip', '-resize', '512x512', path.join(root, 'public/app-icon-512.png')]);
-run('convert', [masterIconPath, '-strip', '-resize', '180x180', '-background', '#8D3C23', '-alpha', 'remove', path.join(root, 'public/apple-touch-icon.png')]);
+run('convert', [masterIconPath, '-strip', '-resize', '180x180', '-background', '#11373A', '-alpha', 'remove', path.join(root, 'public/apple-touch-icon.png')]);
 run('convert', [masterIconPath, '-strip', '-resize', '1024x1024', path.join(resourcesDir, 'icon.png')]);
 run('convert', [masterIconPath, '-strip', '-define', 'icon:auto-resize=48,32,16', path.join(root, 'public/favicon.ico')]);
 

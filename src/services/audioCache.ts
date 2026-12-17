@@ -2,6 +2,13 @@ import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 
 const AUDIO_CACHE_NAME = 'fareed-quran-audio-v2';
+export const AUDIO_CACHE_UPDATED_EVENT = 'fareed-audio-cache-updated';
+
+function notifyAudioCacheUpdated(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(AUDIO_CACHE_UPDATED_EVENT));
+  }
+}
 
 function getCacheKey(url: string): string {
   return encodeURIComponent(url.trim());
@@ -89,6 +96,7 @@ export async function cacheAudioFile(
         recursive: true,
       });
       onProgress?.(100);
+      notifyAudioCacheUpdated();
       return true;
     }
 
@@ -102,6 +110,7 @@ export async function cacheAudioFile(
         })
       );
       onProgress?.(100);
+      notifyAudioCacheUpdated();
       return true;
     }
 
@@ -150,12 +159,14 @@ export async function removeCachedAudio(url: string): Promise<void> {
     } catch {
       // ignore
     }
+    notifyAudioCacheUpdated();
     return;
   }
   if (!('caches' in window)) return;
   try {
     const cache = await caches.open(AUDIO_CACHE_NAME);
     await cache.delete(url);
+    notifyAudioCacheUpdated();
   } catch {
     // ignore
   }
@@ -182,15 +193,28 @@ export async function clearAllCachedAudio(): Promise<void> {
     } catch {
       // ignore
     }
+    notifyAudioCacheUpdated();
     return;
   }
   if ('caches' in window) {
     await caches.delete(AUDIO_CACHE_NAME).catch(() => {});
+    notifyAudioCacheUpdated();
   }
 }
 
 export async function getCachedStorageBytes(): Promise<number> {
-  if (!Capacitor.isNativePlatform() && 'caches' in window) {
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const dir = await Filesystem.readdir({
+        path: 'recitations',
+        directory: Directory.Data,
+      });
+      return dir.files.reduce((sum, entry) => sum + Number(entry.size || 0), 0);
+    } catch {
+      return 0;
+    }
+  }
+  if ('caches' in window) {
     try {
       const cache = await caches.open(AUDIO_CACHE_NAME);
       const keys = await cache.keys();

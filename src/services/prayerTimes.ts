@@ -260,3 +260,76 @@ export function getPrayerTimes(
     sunArcProgress,
   };
 }
+
+export const PRAYER_PREFS_STORAGE_KEY = 'fareed_prayer_prefs_v2';
+
+export interface StoredPrayerPrefs {
+  cityName: string;
+  useGPS: boolean;
+  customCoords: { lat: number; lng: number; timeZone: string } | null;
+  method: string;
+  madhab: PrayerMadhabId;
+  offsets: PrayerOffsets;
+  enabledPrayers: Record<string, boolean>;
+}
+
+export function getDefaultPrayerPrefs(): StoredPrayerPrefs {
+  return {
+    cityName: ARAB_CITIES[0].name,
+    useGPS: false,
+    customCoords: null,
+    method: ARAB_CITIES[0].method,
+    madhab: 'shafi',
+    offsets: { ...DEFAULT_PRAYER_OFFSETS },
+    enabledPrayers: {
+      fajr: true,
+      sunrise: false,
+      dhuhr: true,
+      asr: true,
+      maghrib: true,
+      isha: true,
+    },
+  };
+}
+
+export function loadStoredPrayerPrefs(): StoredPrayerPrefs {
+  const defaults = getDefaultPrayerPrefs();
+  if (typeof localStorage === 'undefined') return defaults;
+  try {
+    const raw = localStorage.getItem(PRAYER_PREFS_STORAGE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw) as Partial<StoredPrayerPrefs>;
+    return {
+      ...defaults,
+      ...parsed,
+      offsets: { ...DEFAULT_PRAYER_OFFSETS, ...(parsed.offsets || {}) },
+      enabledPrayers: { ...defaults.enabledPrayers, ...(parsed.enabledPrayers || {}) },
+    };
+  } catch {
+    return defaults;
+  }
+}
+
+export function getResolvedPrayerTimesFromPrefs(
+  digitsMode: 'arabic' | 'latin' = 'arabic',
+  nowDate: Date = new Date()
+): { prefs: StoredPrayerPrefs; prayerTimes: PrayerTimesData } {
+  const prefs = loadStoredPrayerPrefs();
+  const city = ARAB_CITIES.find((c) => c.name === prefs.cityName) || ARAB_CITIES[0];
+  const lat = prefs.customCoords ? prefs.customCoords.lat : city.latitude;
+  const lng = prefs.customCoords ? prefs.customCoords.lng : city.longitude;
+  const timeZone = prefs.customCoords ? prefs.customCoords.timeZone : city.timeZone;
+  return {
+    prefs,
+    prayerTimes: getPrayerTimes(
+      lat,
+      lng,
+      prefs.method || city.method,
+      timeZone,
+      prefs.madhab,
+      prefs.offsets,
+      digitsMode,
+      nowDate
+    ),
+  };
+}

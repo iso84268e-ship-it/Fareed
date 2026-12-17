@@ -20,8 +20,16 @@ import {
 import type { AppMakerConfig, SettingsState, ThemeId, UserProfile } from '../types';
 import { BASMALAH_TEXT } from '../data/quranData';
 import { toArabicDigits } from '../utils/arabicNumbers';
-import { clearAllCachedAudio, getCachedStorageBytes } from '../services/audioCache';
-import { ARAB_CITIES, getPrayerTimes } from '../services/prayerTimes';
+import {
+  AUDIO_CACHE_UPDATED_EVENT,
+  clearAllCachedAudio,
+  getCachedStorageBytes,
+} from '../services/audioCache';
+import { getResolvedPrayerTimesFromPrefs } from '../services/prayerTimes';
+import {
+  refreshCurrentUserProfile,
+  resendCurrentUserVerification,
+} from '../services/firebase';
 import { requestAndSchedulePrayerNotifications } from '../platform';
 import {
   AstrolabeSettingsIcon,
@@ -33,6 +41,7 @@ interface SettingsScreenProps {
   settings: SettingsState;
   onUpdateSettings: (partial: Partial<SettingsState>) => void;
   user: UserProfile | null;
+  onUserUpdated?: (profile: UserProfile | null) => void;
   makerConfig: AppMakerConfig;
   onOpenAuth: () => void;
   onOpenLogoutFlow: () => void;
@@ -75,6 +84,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   settings,
   onUpdateSettings,
   user,
+  onUserUpdated,
   makerConfig,
   onOpenAuth,
   onOpenLogoutFlow,
@@ -83,10 +93,50 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [cachedBytes, setCachedBytes] = useState(0);
   const [cacheNotice, setCacheNotice] = useState<string | null>(null);
   const [notifStatusMsg, setNotifStatusMsg] = useState<string | null>(null);
+  const [verifyMsg, setVerifyMsg] = useState<string | null>(null);
+  const [verifyingBusy, setVerifyingBusy] = useState(false);
 
   useEffect(() => {
-    getCachedStorageBytes().then(setCachedBytes);
+    const refreshBytes = () => {
+      getCachedStorageBytes().then(setCachedBytes).catch(() => {});
+    };
+    refreshBytes();
+    window.addEventListener(AUDIO_CACHE_UPDATED_EVENT, refreshBytes);
+    return () => window.removeEventListener(AUDIO_CACHE_UPDATED_EVENT, refreshBytes);
   }, []);
+
+  const handleResendVerification = async () => {
+    setVerifyingBusy(true);
+    setVerifyMsg(null);
+    try {
+      await resendCurrentUserVerification();
+      setVerifyMsg('تم إرسال رابط التفعيل إلى بريدك الإلكتروني؛ افتحه ثم اضغط «تحققتُ بالفعل».');
+    } catch {
+      setVerifyMsg('تعذر إرسال رابط التفعيل الآن، يرجى المحاولة بعد قليل.');
+    } finally {
+      setVerifyingBusy(false);
+    }
+  };
+
+  const handleCheckVerified = async () => {
+    setVerifyingBusy(true);
+    setVerifyMsg(null);
+    try {
+      const updated = await refreshCurrentUserProfile();
+      if (updated) {
+        onUserUpdated?.(updated);
+        setVerifyMsg(
+          updated.emailVerified
+            ? 'تم توثيق بريدك الإلكتروني بنجاح.'
+            : 'لم يُفعَّل البريد بعد؛ افتح الرسالة في بريدك واضغط رابط التفعيل أولًا.'
+        );
+      }
+    } catch {
+      setVerifyMsg('تعذر التحقق من حالة التفعيل الآن.');
+    } finally {
+      setVerifyingBusy(false);
+    }
+  };
 
   const handleClearCache = async () => {
     await clearAllCachedAudio();
@@ -96,25 +146,12 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   };
 
   const handleScheduleNotifications = async () => {
-    const city = ARAB_CITIES[0];
-    const times = getPrayerTimes(
-      city.latitude,
-      city.longitude,
-      city.method,
-      city.timeZone,
-      'shafi',
-      undefined,
-      settings.digitsMode
-    );
+    const { prefs, prayerTimes } = getResolvedPrayerTimesFromPrefs(settings.digitsMode);
     const res = await requestAndSchedulePrayerNotifications({
-      enabledPrayers: {
-        fajr: settings.notifAdhan,
-        dhuhr: settings.notifAdhan,
-        asr: settings.notifAdhan,
-        maghrib: settings.notifAdhan,
-        isha: settings.notifAdhan,
-      },
-      prayerTimes: times,
+      enabledPrayers: settings.notifAdhan
+        ? prefs.enabledPrayers
+        : { fajr: false, dhuhr: false, asr: false, maghrib: false, isha: false },
+      prayerTimes,
       azkarMorning: settings.notifAzkarMorning,
       azkarEvening: settings.notifAzkarEvening,
     });
@@ -480,29 +517,60 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </div>
 
         {user ? (
-          <div className="p-3.5 rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-[var(--accent-primary)] text-white font-bold flex items-center justify-center shrink-0">
-                {(user.displayName || user.email || 'م').charAt(0)}
-              </div>
-              <div className="min-w-0">
-                <div className="text-xs sm:text-sm font-bold text-[var(--ink-primary)] truncate">
-                  {user.displayName || 'مستخدم مسجل'}
+          <div className="space-y-2.5">
+            <div className="p-3.5 rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-subtle)] flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-[var(--accent-primary)] text-white font-bold flex items-center justify-center shrink-0">
+                  {(user.displayName || user.email || 'م').charAt(0)}
                 </div>
-                <div className="text-[11px] text-[var(--ink-muted)] truncate" dir="ltr">
-                  {user.email}
+                <div className="min-w-0">
+                  <div className="text-xs sm:text-sm font-bold text-[var(--ink-primary)] truncate">
+                    {user.displayName || 'مستخدم مسجل'}
+                  </div>
+                  <div className="text-[11px] text-[var(--ink-muted)] truncate" dir="ltr">
+                    {user.email}
+                  </div>
                 </div>
               </div>
+
+              <button
+                type="button"
+                onClick={onOpenLogoutFlow}
+                className="min-h-[40px] px-3.5 py-1.5 rounded-xl border border-rose-500/35 text-rose-600 dark:text-rose-400 text-xs font-bold flex items-center gap-1.5 cursor-pointer hover:bg-rose-500/10"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>إدارة الخروج / حذف الحساب</span>
+              </button>
             </div>
 
-            <button
-              type="button"
-              onClick={onOpenLogoutFlow}
-              className="min-h-[40px] px-3.5 py-1.5 rounded-xl border border-rose-500/35 text-rose-600 dark:text-rose-400 text-xs font-bold flex items-center gap-1.5 cursor-pointer hover:bg-rose-500/10"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>إدارة الخروج / حذف الحساب</span>
-            </button>
+            {user.providerId === 'password' && user.emailVerified === false && (
+              <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/35 space-y-2 text-xs">
+                <p className="font-bold text-[var(--accent-primary)] leading-relaxed">
+                  بريدك الإلكتروني غير مفعّل بعد. افتح رسالة التفعيل المرسلة إليك لاستكمال تفعيل صلاحيات الحساب.
+                </p>
+                {verifyMsg && (
+                  <p className="text-[11px] font-bold text-[var(--ink-primary)]">{verifyMsg}</p>
+                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={verifyingBusy}
+                    onClick={handleResendVerification}
+                    className="min-h-[36px] px-3 rounded-xl bg-[var(--accent-primary)] text-white text-[11px] font-bold cursor-pointer disabled:opacity-55"
+                  >
+                    إعادة إرسال رابط التفعيل
+                  </button>
+                  <button
+                    type="button"
+                    disabled={verifyingBusy}
+                    onClick={handleCheckVerified}
+                    className="min-h-[36px] px-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--ink-primary)] text-[11px] font-bold cursor-pointer disabled:opacity-55"
+                  >
+                    تحققتُ بالفعل
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           <button
